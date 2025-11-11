@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speed Matching Timer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            display: flex;
+          
+            background-color: #121212;
+            color: white;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+        
+        #sidebar {
+            position: absolute;
+            height: 100vh;
+            width: 300px;
+            background-color: #1e1e1e;
+            padding: 20px;
+            border-right: 1px solid #333;
+            overflow-y: auto;
+            z-index: 3;
+            transition: transform 0.3s ease;
+        }
+        
+        #sidebar.collapsed {
+            transform: translateX(-300px);
+        }
+        
+        #sidebar h2 {
+            margin-bottom: 15px;
+            font-size: 1.5rem;
+            border-bottom: 1px solid #444;
+            padding-bottom: 10px;
+        }
+        
+        .config-section {
+            margin-bottom: 20px;
+        }
+        
+        .config-section h3 {
+            margin-bottom: 10px;
+            font-size: 1.2rem;
+            color: #ddd;
+        }
+        
+        .config-item {
+            margin-bottom: 15px;
+        }
+        
+        .config-item label {
+            display: block;
+            margin-bottom: 5px;
+            color: #bbb;
+        }
+        
+        .config-item input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            background-color: #333;
+            border: 1px solid #555;
+            color: white;
+            border-radius: 4px;
+        }
+        
+        .config-item input[type="range"] {
+            width: 100%;
+            margin-top: 5px;
+        }
+        
+        .config-item button {
+            width: 100%;
+            padding: 8px;
+            background-color: #333;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        .config-item button:hover {
+            background-color: #555;
+        }
+        
+        .config-item button:active {
+            background-color: #777;
+        }
+        
+        #toggle-sidebar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background-color: #333;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            width: 40px;
+            height: 40px;
+            font-size: 1.5rem;
+            cursor: pointer;
+            z-index: 4;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: left 0.3s ease;
+        }
+        
+        #toggle-sidebar.sidebar-open {
+            left: 320px;
+        }
+        
+        #main-content {
+            height: 100vh;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 0%;
+            background-color: rgba(255, 0, 0, 0.3);
+            z-index: 1;
+            transition: height 0.3s linear;
+        }
+        
+        #timer-container {
+            position: relative;
+            z-index: 2;
+            text-align: center;
+        }
+        
+        #timer {
+            font-size: 20rem;
+            margin-bottom: 1rem;
+        }
+        
+        #phase {
+            font-size: 2rem;
+            margin-bottom: 2rem;
+        }
+        
+        #controls {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+        }
+        
+        #controls button {
+            background-color: #333;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            font-size: 1.2rem;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background-color 0.3s;
+        }
+        
+        #controls button:hover {
+            background-color: #555;
+        }
+        
+        #controls button:active {
+            background-color: #777;
+        }
+        
+        #round {
+
+            
+            font-size: 1.5rem;
+            
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <button id="toggle-sidebar" class="sidebar-open">≡</button>
+    
+    <div id="sidebar">
+        <h2>Configuration</h2>
+        
+        <div class="config-section">
+            <h3>Timer Settings</h3>
+            <div class="config-item">
+                <label for="main-minutes">Main Time (minutes)</label>
+                <input type="number" id="main-minutes" min="1" max="60" value="1">
+            </div>
+            <div class="config-item">
+                <label for="wrap-seconds">Wrap-up Time (seconds)</label>
+                <input type="number" id="wrap-seconds" min="5" max="120" value="30">
+            </div>
+            <div class="config-item">
+                <button id="apply-settings">Apply Settings</button>
+            </div>
+        </div>
+        
+        <div class="config-section">
+            <h3>Audio Settings</h3>
+            <div class="config-item">
+                <label for="volume">Volume</label>
+                <input type="range" id="volume" min="0" max="1" step="0.01" value="1">
+                <span id="volume-display">100%</span>
+            </div>
+            <div class="config-item">
+                <button id="test-wrap-audio">Test Wrap-up Audio</button>
+            </div>
+            <div class="config-item">
+                <button id="test-end-audio">Test End-of-Round Audio</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="main-content">
+        <div id="overlay"></div>
+        
+        <div id="timer-container">
+            <div id="round">Round: 1</div>
+            <div id="phase">Main Time</div>
+            <div id="timer">1:00</div>
+          
+            <div id="controls">
+                <button id="start">Start</button>
+                <button id="reset">Reset</button>
+            </div>
+       
+        </div>
+    </div>
+    
+    <audio id="wrap-audio" preload="auto">
+        <source src="./wrap-up.mp3" type="audio/mpeg">
+        Your browser does not support the audio element.
+    </audio>
+    
+    <audio id="end-audio" preload="auto">
+
+        <source src="./closed-round.mp3" type="audio/mpeg">
+        Your browser does not support the audio element.
+    </audio>
+
+    <script>
+        // Timer elements
+        const timerElement = document.getElementById('timer');
+        const phaseElement = document.getElementById('phase');
+        const startButton = document.getElementById('start');
+        const resetButton = document.getElementById('reset');
+        const roundElement = document.getElementById('round');
+        const overlay = document.getElementById('overlay');
+        
+        // Audio elements
+        const wrapAudio = document.getElementById('wrap-audio');
+        const endAudio = document.getElementById('end-audio');
+        const testWrapAudioButton = document.getElementById('test-wrap-audio');
+        const testEndAudioButton = document.getElementById('test-end-audio');
+        const volumeControl = document.getElementById('volume');
+        const volumeDisplay = document.getElementById('volume-display');
+        
+        // Configuration elements
+        const mainMinutesInput = document.getElementById('main-minutes');
+        const wrapSecondsInput = document.getElementById('wrap-seconds');
+        const applySettingsButton = document.getElementById('apply-settings');
+        
+        // Sidebar toggle
+        const toggleSidebarButton = document.getElementById('toggle-sidebar');
+        const sidebar = document.getElementById('sidebar');
+        
+        // Toggle sidebar visibility
+        toggleSidebarButton.addEventListener('click', () => {
+            sidebar.classList.toggle('collapsed');
+            toggleSidebarButton.classList.toggle('sidebar-open');
+            
+            // Update button text based on sidebar state
+            if (sidebar.classList.contains('collapsed')) {
+                toggleSidebarButton.textContent = '☰';
+            } else {
+                toggleSidebarButton.textContent = '≡';
+            }
+        });
+        
+        // Timer variables
+        let MAIN_TIME = 1 * 60; // 7 minutes in seconds
+        let WRAP_UP_TIME = 30; // 30 seconds
+        
+        let timeRemaining = MAIN_TIME;
+        let isMainPhase = true;
+        let timerInterval = null;
+        let isRunning = false;
+        let roundCount = 1;
+        
+        // Apply settings
+        applySettingsButton.addEventListener('click', () => {
+            const mainMinutes = parseInt(mainMinutesInput.value);
+            const wrapSeconds = parseInt(wrapSecondsInput.value);
+            
+            if (mainMinutes >= 1 && mainMinutes <= 60) {
+                MAIN_TIME = mainMinutes * 60;
+            }
+            
+            if (wrapSeconds >= 5 && wrapSeconds <= 120) {
+                WRAP_UP_TIME = wrapSeconds;
+            }
+            
+            resetTimer();
+        });
+        
+        // Set audio volume from slider
+        volumeControl.addEventListener('input', () => {
+            const volumeValue = volumeControl.value;
+            wrapAudio.volume = volumeValue;
+            endAudio.volume = volumeValue;
+            volumeDisplay.textContent = `${Math.round(volumeValue * 100)}%`;
+        });
+        
+        // Initialize audio volume to 100%
+        wrapAudio.volume = 1;
+        endAudio.volume = 1;
+        volumeDisplay.textContent = "100%";
+        
+        // Test audio buttons
+        testWrapAudioButton.addEventListener('click', () => {
+            wrapAudio.currentTime = 0;
+            wrapAudio.play().catch(error => {
+                console.error("Wrap-up audio playback failed:", error);
+                alert("Audio playback failed. Please check your browser settings and ensure autoplay is allowed.");
+            });
+        });
+        
+        testEndAudioButton.addEventListener('click', () => {
+            endAudio.currentTime = 0;
+            endAudio.play().catch(error => {
+                console.error("End-of-round audio playback failed:", error);
+                alert("Audio playback failed. Please check your browser settings and ensure autoplay is allowed.");
+            });
+        });
+        
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        function updateTimer() {
+            timerElement.textContent = formatTime(timeRemaining);
+            
+            // Update overlay height for red background animation
+            if (isMainPhase) {
+                const totalTime = MAIN_TIME;
+                const percentComplete = (1 - timeRemaining / totalTime) * 100;
+                overlay.style.height = `${percentComplete}%`;
+            } else {
+                // For wrap-up time, continue the red animation
+                const totalTime = WRAP_UP_TIME;
+                const percentComplete = (1 - timeRemaining / totalTime) * 100;
+                // Start from where main phase ended (100%) and go to full red
+                const redPercentage = 100 - ((100 - percentComplete) / 4);
+                overlay.style.height = `${Math.max(redPercentage, 0)}%`;
+            }
+            
+            if (timeRemaining <= 0) {
+                if (isMainPhase) {
+                    // Switch to wrap-up phase
+                    isMainPhase = false;
+                    timeRemaining = WRAP_UP_TIME;
+                    phaseElement.textContent = "Wrap Up Time";
+                    
+                    // Play the wrap-up audio
+                    wrapAudio.currentTime = 0;
+                    wrapAudio.play().catch(error => {
+                        console.error("Wrap-up audio playback failed:", error);
+                    });
+                } else {
+                    // End of a round
+                    
+                    // Play the end-of-round audio
+                    endAudio.currentTime = 0;
+                    endAudio.play().catch(error => {
+                        console.error("End-of-round audio playback failed:", error);
+                    });
+                    
+                    resetTimer();
+                    roundCount++;
+                    roundElement.textContent = `Round: ${roundCount}`;
+                    
+                    // Add a small delay before starting the next round
+                    // to allow the end audio to be heard
+                    setTimeout(() => {
+                        startTimer(); // Auto-start next round
+                    }, 3000); // 3 second delay
+                }
+            } else {
+                timeRemaining--;
+            }
+        }
+        
+        function startTimer() {
+            if (!isRunning) {
+                isRunning = true;
+                startButton.textContent = "Pause";
+                timerInterval = setInterval(updateTimer, 1000);
+            } else {
+                isRunning = false;
+                startButton.textContent = "Resume";
+                clearInterval(timerInterval);
+            }
+        }
+        
+        function resetTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            isMainPhase = true;
+            timeRemaining = MAIN_TIME;
+            startButton.textContent = "Start";
+            phaseElement.textContent = "Main Time";
+            timerElement.textContent = formatTime(timeRemaining);
+            overlay.style.height = "0%";
+        }
+        
+        startButton.addEventListener('click', startTimer);
+        resetButton.addEventListener('click', () => {
+            resetTimer();
+            roundCount = 1;
+            roundElement.textContent = `Round: ${roundCount}`;
+        });
+        
+        // Initialize
+        timerElement.textContent = formatTime(timeRemaining);
+    </script>
+</body>
+</html>
